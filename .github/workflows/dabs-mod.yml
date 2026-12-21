@@ -57,7 +57,6 @@ jobs:
             make
             mingw-w64-x86_64-toolchain
             mingw-w64-x86_64-python
-            mingw-w64-x86_64-SDL2
             mingw-w64-x86_64-zlib
             mingw-w64-x86_64-cmake
             mingw-w64-x86_64-vulkan-headers
@@ -68,8 +67,24 @@ jobs:
         run: |
           git config --global --add safe.directory "$(pwd)"
           git checkout -B "$MOD_BRANCH"
+      # SDL's own build, not MSYS2's: theirs became sdl2-compat (2026-12), an
+      # SDL2.dll that loads SDL3.dll at run time, which no import list shows
+      # and the package below would have gone out without. 2.32.10 is what every
+      # release since has carried, and an updated install keeps the one it has.
+      - name: Install SDL2
+        run: |
+          curl -fsSL --retry 3 -o SDL2.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-mingw.tar.gz
+          echo "83a5d74012311edc3c0d40ea6faecbe57ad692aa033fa5dc273cc937e3938ff2  SDL2.tar.gz" | sha256sum -c -
+          tar xzf SDL2.tar.gz
+          cp -r SDL2-2.32.10/x86_64-w64-mingw32/. /mingw64/
+          rm -rf SDL2.tar.gz SDL2-2.32.10
+      # zlib is linked in: 1.4 renamed MSYS2's DLL (zlib1.dll to libz-1.dll),
+      # and the updater replaces only the exe
       - name: Build pd.x86_64.exe
-        run: cmake -G"Unix Makefiles" -Bbuild -DUPDATE_CHANNEL="$UPDATE_CHANNEL" . && cmake --build build -j
+        run: >-
+          cmake -G"Unix Makefiles" -Bbuild -DUPDATE_CHANNEL="$UPDATE_CHANNEL"
+          -DZLIB_LIBRARY="$(cygpath -m /mingw64/lib/libz.a)" .
+          && cmake --build build -j
       - name: Prepare artifact for packaging
         run: |
           mkdir -p bin/data
@@ -81,9 +96,15 @@ jobs:
           # closure; anything outside /mingw64 ships with Windows already -
           # winhttp.dll, which carries Ghost Trials' network half, among them.
           ldd bin/pd.x86_64.exe | awk '/=> \/mingw64/ { print $3 }' | sort -u | xargs -r cp -t bin/
-          for dll in SDL2.dll zlib1.dll; do
-            test -f "bin/$dll" || { echo "::error::$dll is missing from the package"; exit 1; }
-          done
+          test -f bin/SDL2.dll || { echo "::error::SDL2.dll is missing from the package"; exit 1; }
+          # Only that one: an update brings the exe alone, so a DLL the
+          # install does not already have is a game that does not start.
+          if ls bin/*.dll | grep -v '/SDL2\.dll$'; then
+            echo "::error::pd.x86_64.exe needs a DLL that updated installs do not have"; exit 1
+          fi
+          if grep -qa 'SDL3\.dll' bin/SDL2.dll; then
+            echo "::error::SDL2.dll is sdl2-compat, which needs SDL3.dll"; exit 1
+          fi
           # winpthreads and libgcc are linked in. The updater replaces only the
           # exe, so a DLL of either would be whatever version the install
           # started with, and a winpthreads mutex shared with a stale copy
