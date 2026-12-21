@@ -639,8 +639,10 @@ PD_CONSTRUCTOR static void gameConfigInit(void)
 	// game leaderboard, not a credential worth protecting on disk. It travels
 	// over TLS and the server rate limits guesses, which is where the actual
 	// protection is.
-	configRegisterString("Mod.GhostUser", g_GhostNetUser, GHOSTNET_MAXUSER);
-	configRegisterString("Mod.GhostPin", g_GhostNetPin, GHOSTNET_MAXPIN);
+	// + 1: the size counts the terminator, and without it an 8 digit PIN came
+	// back from pd.ini a digit short
+	configRegisterString("Mod.GhostUser", g_GhostNetUser, GHOSTNET_MAXUSER + 1);
+	configRegisterString("Mod.GhostPin", g_GhostNetPin, GHOSTNET_MAXPIN + 1);
 
 	// The accounts this machine remembers besides the active one. Numbered
 	// from two so that Mod.GhostUser stays the one in use and a pd.ini written
@@ -649,10 +651,10 @@ PD_CONSTRUCTOR static void gameConfigInit(void)
 		char key[32];
 
 		snprintf(key, sizeof(key), "Mod.GhostUser%d", i + 2);
-		configRegisterString(key, g_GhostNetSavedUser[i], GHOSTNET_MAXUSER);
+		configRegisterString(key, g_GhostNetSavedUser[i], GHOSTNET_MAXUSER + 1);
 
 		snprintf(key, sizeof(key), "Mod.GhostPin%d", i + 2);
-		configRegisterString(key, g_GhostNetSavedPin[i], GHOSTNET_MAXPIN);
+		configRegisterString(key, g_GhostNetSavedPin[i], GHOSTNET_MAXPIN + 1);
 
 		// Each remembered account keeps its own character, in the same range
 		// as the active one above. Without these, switching accounts brought

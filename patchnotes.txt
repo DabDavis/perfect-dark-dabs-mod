@@ -33,6 +33,7 @@
 
 notes 69 2026-12-21
 Online: the lobbies, Ghost Trials and problem reports have moved to a new server, dabdavis.com. The game switches over by itself; your account and PIN stay the same, and everyone in a room needs this update to see it
+Online: an account with an 8 digit PIN no longer has to type it again after every restart of the game
 
 notes 68 2026-10-21
 Goldfinger 64: on Windows the one-time conversion no longer freezes at 24/27, and a conversion that stopped part way is cleared from the mod list and runs again on the next start (thanks echoremastered)
