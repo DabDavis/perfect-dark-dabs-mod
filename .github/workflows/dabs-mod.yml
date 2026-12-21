@@ -193,7 +193,7 @@ jobs:
           retention-days: 0
 
   build-osx:
-    runs-on: macos-14
+    runs-on: macos-15
     strategy:
       matrix:
         arch: [ x86_64, arm64 ]
