@@ -235,7 +235,7 @@ of what the server knows, note on one line, then the report) and `.png`
 
 ```sh
 ls -t ~/pdghosts/reports | head
-scp 'sdg@10.8.0.1:~/pdghosts/reports/20260917-103319-ee727897.*' .
+scp 'sdg@10.6.0.1:~/pdghosts/reports/20260917-103319-ee727897.*' .
 ```
 
 Bounds: 8 MiB body on this route (`REPORT_MAX_BODY`; the ghost routes keep
@@ -250,7 +250,7 @@ picture is refused by the proxy with a 413 the server never sees.
 ## The report board
 
 `GET /board` is a public, read-only page of the problem reports:
-<https://texturepacks.art/pdghosts/board>. Two columns - the reports, newest
+<https://dabdavis.com/pdghosts/board>. Two columns - the reports, newest
 first, 25 a page and grouped by day, and **Fixed**, every fix that shipped,
 newest first, each crediting its reporters and linking to their reports
 (a phone gets the reports and a link to the Fixed column). Filters are query

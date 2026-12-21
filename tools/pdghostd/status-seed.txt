@@ -1,5 +1,5 @@
 # What became of each problem report - read by pdghostd's report board
-# (GET /board, https://texturepacks.art/pdghosts/board). Lives on the server as
+# (GET /board, https://dabdavis.com/pdghosts/board). Lives on the server as
 # ~/pdghosts/reports/status.txt and is edited by hand at each pass over the
 # reports; the board picks up a change on its next request, no restart.
 #

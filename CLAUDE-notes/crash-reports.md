@@ -95,7 +95,7 @@ log ring is only 200 lines, so anything that logs on every call empties it:
 ## Reading them
 
 ```sh
-scp 'sdg@10.8.0.1:~/pdghosts/crashes/*' <scratch>/crashes/
+scp 'sdg@10.6.0.1:~/pdghosts/crashes/*' <scratch>/crashes/
 gh release download v3.5.0 -p 'pd.x86_64-windows.exe*' -p 'pd.x86_64-linux*' -D <scratch>/bins
 ```
 

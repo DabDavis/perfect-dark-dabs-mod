@@ -46,7 +46,7 @@ test copy only, since anyone can be anyone.
 
 ## HTTP API
 
-Behind nginx at `https://texturepacks.art/pdlobby/` (the proxy strips the
+Behind nginx at `https://dabdavis.com/pdlobby/` (the proxy strips the
 prefix). Every reply is JSON, `{"ok": true, ...}` or
 `{"ok": false, "error": "<sentence to show the player>", ...}` with a status
 code. Two credentials:
@@ -241,7 +241,7 @@ socket on the box can say a notice; there is no other check. A port already
 taken leaves the lobby running without notices (logged).
 
 ```sh
-ssh sdg@10.8.0.1 'curl -s -X POST -d "{\"text\": \"Restarting Server for Update in 1 minute, apologies for the inconvenience!\"}" http://127.0.0.1:8092/notice'
+ssh sdg@10.6.0.1 'curl -s -X POST -d "{\"text\": \"Restarting Server for Update in 1 minute, apologies for the inconvenience!\"}" http://127.0.0.1:8092/notice'
 ```
 
 `{"ok": true, "rooms": N}`; `400` for nothing to say (cleaned and cut as a
@@ -678,13 +678,14 @@ logout). Nothing outside 127.0.0.1.
 
 ## Running it
 
-Deployed 2026-10-07 on the ghost server's box (`sdg@10.8.0.1`, "vultr"): the
+On the ghost server's box (`sdg@10.6.0.1`, dabdavis.com, since 2026-12-21;
+`sdg@10.8.0.1`, texturepacks.art, before that): the
 script is `/home/sdg/pdlobbyd.py` (kept byte-identical to this folder's, as
 pdghostd's is), the unit `/etc/systemd/system/pdlobbyd.service`, the nginx
 `upstream pdlobbyd` and `location ^~ /pdlobby/` in `/etc/nginx/nginx.conf`
 beside pdghostd's block, and the UDP rules in `/etc/nftables.conf` (`udp dport
 27101 accept`, `udp dport 27110-27141 accept`, before the chain's final drop).
-The game reaches it as `https://texturepacks.art/pdlobby` (its ghost server's
+The game reaches it as `https://dabdavis.com/pdlobby` (its ghost server's
 host with `/pdlobby`, netlobby.c). nginx's `worker_connections` is 1024 on one
 worker there: about 500 parked polls before it refuses everyone, pdghostd
 included; raise it before a real crowd. A redeploy is `scp` the script over,
@@ -693,20 +694,20 @@ the box, `sudo -n systemctl restart pdlobbyd` (rooms are in memory: a restart
 empties them; from API 5 the rooms are told first, "Server notices" above).
 `journalctl -u pdlobbyd -f` for the log.
 
-The unit binds the UDP side to the box's public address (104.156.237.19),
+The unit binds the UDP side to the box's public address (207.244.253.29),
 not 0.0.0.0. A socket on every address answers from whichever address the
 reply's route picks: a game on the box's WireGuard (a peer whose
 `AllowedIPs = 0.0.0.0/0` sends everything, the lobby's public address
-included, down the tunnel) sent REGISTER to 104.156.237.19 and heard
+included, down the tunnel) sent REGISTER to the old box's 104.156.237.19 and heard
 REGISTERED from 10.8.0.1, which netrdv.c drops as not the rendezvous's, so
 its ladder gave up ("the lobby's rendezvous did not answer") and it never
 punched or relayed. Bound to the public address, the answer leaves from it
 on whichever interface. If the box's address changes, change the unit.
 
 ```sh
-scp tools/pdlobbyd/pdlobbyd.py sdg@10.8.0.1:~/pdlobbyd.py
-scp tools/pdlobbyd/pdlobbyd.service sdg@10.8.0.1:/tmp/
-ssh sdg@10.8.0.1 'sudo cp /tmp/pdlobbyd.service /etc/systemd/system/ &&
+scp tools/pdlobbyd/pdlobbyd.py sdg@10.6.0.1:~/pdlobbyd.py
+scp tools/pdlobbyd/pdlobbyd.service sdg@10.6.0.1:/tmp/
+ssh sdg@10.6.0.1 'sudo cp /tmp/pdlobbyd.service /etc/systemd/system/ &&
     sudo systemctl daemon-reload && sudo systemctl enable --now pdlobbyd'
 ```
 
@@ -751,7 +752,7 @@ is in use) **and in the VPS provider's firewall, which the plan records as
 unverified**. Check from outside with an ECHO:
 
 ```sh
-python3 -c 'import socket;s=socket.socket(2,2);s.settimeout(3);s.sendto(b"PDLB\x01\x05"+b"n"*8+b"\0"*26,("texturepacks.art",27101));print(s.recvfrom(64))'
+python3 -c 'import socket;s=socket.socket(2,2);s.settimeout(3);s.sendto(b"PDLB\x01\x05"+b"n"*8+b"\0"*26,("dabdavis.com",27101));print(s.recvfrom(64))'
 ```
 
 Like pdghostd it takes the client address from `X-Real-IP`, then the **last**

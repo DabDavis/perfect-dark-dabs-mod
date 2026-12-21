@@ -55,7 +55,7 @@ char g_GhostNetSavedUser[GHOSTNET_MAXACCOUNTS - 1][GHOSTNET_MAXUSER + 2] = { 0 }
 char g_GhostNetSavedPin[GHOSTNET_MAXACCOUNTS - 1][GHOSTNET_MAXPIN + 2] = { 0 };
 s32 g_GhostNetSavedBody[GHOSTNET_MAXACCOUNTS - 1] = { 0 };
 s32 g_GhostNetSavedHead[GHOSTNET_MAXACCOUNTS - 1] = { 0 };
-char g_GhostNetUrl[256] = "https://texturepacks.art/pdghosts";
+char g_GhostNetUrl[256] = "https://dabdavis.com/pdghosts";
 
 /**
  * The security questions, as pairs of indices into the ghostrecovery tables.

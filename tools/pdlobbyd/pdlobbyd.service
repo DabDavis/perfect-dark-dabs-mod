@@ -21,7 +21,7 @@ RestartSec=5
 # public address for the box goes here too, or the UDP side cannot bind.
 Environment=PDLOBBYD_HOST=127.0.0.1
 Environment=PDLOBBYD_PORT=8091
-Environment=PDLOBBYD_UDP_HOST=104.156.237.19
+Environment=PDLOBBYD_UDP_HOST=207.244.253.29
 Environment=PDLOBBYD_UDP_PORT=27101
 Environment=PDLOBBYD_AUTH=ghost
 Environment=PDLOBBYD_GHOST_URL=http://127.0.0.1:8090

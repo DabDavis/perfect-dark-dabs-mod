@@ -214,6 +214,43 @@ static void mainApplySettingsRevision(void)
 	g_SettingsRevision = SETTINGS_REVISION;
 }
 
+/**
+ * The servers moved from texturepacks.art to dabdavis.com (2026-12-21). The
+ * game writes every key on exit, so every pd.ini from before names the old
+ * host and a new default never reaches it. By value and at every start rather
+ * than by Mod.SettingsRevision: the old name is given up, so nothing may go on
+ * sending account PINs to it, an old pd.ini copied in later included. Any
+ * other server a player set is left alone.
+ */
+static void mainMoveOldServer(const char *key)
+{
+	static const char *const old[] = {
+		"https://texturepacks.art", "https://www.texturepacks.art",
+		"http://texturepacks.art", "http://www.texturepacks.art",
+	};
+	char path[256];
+	s32 type;
+	void *ptr;
+	u32 max;
+
+	if (!configGetEntry(key, &type, &ptr, &max) || type != CONFIG_TYPE_STR || !max) {
+		return;
+	}
+
+	for (u32 i = 0; i < ARRAYCOUNT(old); i++) {
+		const size_t len = strlen(old[i]);
+		const char *url = ptr;
+
+		// the whole host: not texturepacks.art.example.com
+		if (strncmp(url, old[i], len) == 0 && (url[len] == '/' || url[len] == '\0')) {
+			snprintf(path, sizeof(path), "%s", url + len);
+			snprintf(ptr, max, "https://dabdavis.com%s", path);
+			sysLogPrintf(LOG_NOTE, "%s: texturepacks.art has moved, now %s", key, (const char *)ptr);
+			return;
+		}
+	}
+}
+
 int main(int argc, const char **argv)
 {
 	sysInitArgs(argc, argv);
@@ -225,6 +262,8 @@ int main(int argc, const char **argv)
 	sysInit();
 	fsInit();
 	configInit();
+	mainMoveOldServer("Mod.GhostServer");
+	mainMoveOldServer("Net.LobbyServer");
 	// the language, before anything is drawn (langpack.h)
 	langpackInit();
 	// Straight after the config and before anything can write it: whether

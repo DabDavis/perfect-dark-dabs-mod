@@ -294,8 +294,8 @@ static u64 lobbyNowMs(void)
 
 /**
  * Net.LobbyServer, or else Mod.GhostServer's host with /pdlobby in place
- * of its last path part ("https://texturepacks.art/pdghosts" ->
- * "https://texturepacks.art/pdlobby", where nginx strips the prefix)
+ * of its last path part ("https://dabdavis.com/pdghosts" ->
+ * "https://dabdavis.com/pdlobby", where nginx strips the prefix)
  */
 static void lobbyBaseUrl(char *out, s32 size)
 {
