@@ -96,6 +96,15 @@ bool updateBackupSaves(char *outdir, u32 outsize);
 // for it. Only starts from idle.
 void updateCheckInBackground(void);
 
+// The same check, and a newer build is then downloaded and put in place without
+// asking (Mod.AutoUpdate), unless it is `skip`, the version the player skipped.
+// Ends in UPDATE_STAGED with updateIsStagedQuietly(), or in UPDATE_FOUND when
+// the download failed. Quitting then only quits: the new build is what the
+// next start runs. updateRequestRelaunch() is for a player who said restart.
+void updateInstallInBackground(const char *skip);
+bool updateIsStagedQuietly(void);
+void updateRequestRelaunch(void);
+
 // The short commit the last check's release was built from, "" before one.
 const char *updateGetCommit(void);
 void updateInstall(void);

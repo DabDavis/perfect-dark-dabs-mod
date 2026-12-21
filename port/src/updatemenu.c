@@ -18,6 +18,7 @@
 #include "fs.h"
 #include "system.h"
 #include "gexfront.h"
+#include "net/net.h"
 #include <time.h>
 
 /**
@@ -124,6 +125,7 @@ static MenuItemHandlerResult menuhandlerUpdateAction(s32 operation, struct menui
 			// ordinary shutdown is the point: the config, the binds and an
 			// unfinished recording all get written before anything starts
 			// again.
+			updateRequestRelaunch();
 			exit(0);
 			break;
 		default:
@@ -210,6 +212,7 @@ static MenuItemHandlerResult menuhandlerUpdateNotesPopup(s32 operation, struct m
 }
 
 static MenuItemHandlerResult menuhandlerUpdateNoticeEnabled(s32 operation, struct menuitem *item, union handlerdata *data);
+static MenuItemHandlerResult menuhandlerUpdateAuto(s32 operation, struct menuitem *item, union handlerdata *data);
 
 /**
  * The two channels, side by side: what the last check found on each.
@@ -593,6 +596,15 @@ struct menuitem g_UpdateMenuItems[] = {
 		menuhandlerUpdateNotesPopup,
 	},
 	{
+		// Mod.AutoUpdate
+		MENUITEMTYPE_CHECKBOX,
+		0,
+		MENUITEMFLAG_LITERAL_TEXT,
+		(uintptr_t)"Update Automatically",
+		0,
+		menuhandlerUpdateAuto,
+	},
+	{
 		// Mod.UpdateNotice, beside the other "tell me about updates" switch.
 		MENUITEMTYPE_CHECKBOX,
 		0,
@@ -704,8 +716,19 @@ struct menudialogdef g_UpdateMenuDialog = {
 #define UPDATENOTICE_INTERVAL (6 * 60 * 60) // seconds between real checks
 #define UPDATENOTICE_IDLE     45            // 60ths of quiet before it may open
 
-// Mod.UpdateNotice: whether to check and tell at all.
+// Mod.UpdateNotice: whether to tell at all.
 static s32 g_NoticeEnabled = 1;
+/**
+ * Mod.AutoUpdate (2026-12-21, the owner: "players should automatically update
+ * when they reopen the game"): the startup check also downloads what it finds
+ * and puts it in place, so the next start is the new build. The game goes on
+ * running as it is and quitting only quits; "Update Ready" on the Perfect Menu
+ * offers the restart now. On by default and apart from Mod.UpdateNotice, which
+ * is only whether to say so. The version skipped is left alone, and a failed
+ * download falls back to the notice. Release builds only (VERSION_RELEASE), and
+ * not a dedicated server.
+ */
+static s32 g_AutoEnabled = 1;
 // Mod.UpdateNoticeSkipDev / Mod.UpdateNoticeSkipStable: the version "Skip This
 // Version" was pressed on, one per channel, so a skip made on one channel
 // says nothing about the other after a switch. g_NoticeSkip is this build's.
@@ -732,11 +755,16 @@ static char g_NoticeVersion[UPDATE_MAXVERSION + 1] = "";
 static s32 g_NoticeIdle = 0;
 static char g_NoticeText[192];
 
+static bool updatenoticeAuto(void)
+{
+	return VERSION_RELEASE && g_AutoEnabled && !g_NoticeFake && !g_NetDedicated;
+}
+
 static bool updatenoticeWanted(void)
 {
 	const char *driver = getenv("SDL_VIDEODRIVER");
 
-	if (!g_NoticeEnabled || !updateIsAvailable()) {
+	if ((!g_NoticeEnabled && !updatenoticeAuto()) || !updateIsAvailable()) {
 		return false;
 	}
 
@@ -819,6 +847,18 @@ void updatenoticeStart(void)
 		return;
 	}
 
+	if (updatenoticeAuto()) {
+		// Never from the cache: a start should find what is out now.
+		g_NoticeState = NOTICE_ASKING;
+		updateInstallInBackground(g_NoticeSkip);
+
+		if (updateGetState() == UPDATE_IDLE) {
+			g_NoticeState = NOTICE_DONE;
+		}
+
+		return;
+	}
+
 	if (g_NoticeLastCheck > 0 && now >= g_NoticeLastCheck
 			&& now - g_NoticeLastCheck < UPDATENOTICE_INTERVAL
 			&& strcmp(g_NoticeLastBuild, VERSION_HASH "-" VERSION_CHANNEL) == 0) {
@@ -850,6 +890,12 @@ static void updatenoticePoll(void)
 	state = updateGetState();
 
 	if (state == UPDATE_BUSY) {
+		return;
+	}
+
+	if (state == UPDATE_STAGED && updateIsStagedQuietly()) {
+		snprintf(g_NoticeVersion, sizeof(g_NoticeVersion), "%s", updateGetVersion());
+		g_NoticeState = NOTICE_READY;
 		return;
 	}
 
@@ -895,6 +941,7 @@ static bool updatenoticeInputIdle(struct menuinputs *inputs)
 }
 
 extern struct menudialogdef g_UpdateNoticeMenuDialog;
+extern struct menudialogdef g_UpdateReadyMenuDialog;
 
 /**
  * From the Perfect Menu's tick, every frame it is open, whether it is the dialog
@@ -933,7 +980,7 @@ void updatenoticeMainMenuTick(struct menudialogdef *menudef, struct menuinputs *
 	}
 
 	g_NoticeState = NOTICE_DONE;
-	menuPushDialog(&g_UpdateNoticeMenuDialog);
+	menuPushDialog(updateIsStagedQuietly() ? &g_UpdateReadyMenuDialog : &g_UpdateNoticeMenuDialog);
 }
 
 static char *menutextUpdateNotice(struct menuitem *item)
@@ -1002,6 +1049,90 @@ static MenuItemHandlerResult menuhandlerUpdateNoticeEnabled(s32 operation, struc
 	return 0;
 }
 
+static MenuItemHandlerResult menuhandlerUpdateAuto(s32 operation, struct menuitem *item, union handlerdata *data)
+{
+	switch (operation) {
+	case MENUOP_CHECKDISABLED:
+		return !VERSION_RELEASE || !updateIsAvailable();
+	case MENUOP_GET:
+		return VERSION_RELEASE && g_AutoEnabled;
+	case MENUOP_SET:
+		g_AutoEnabled = data->checkbox.value ? 1 : 0;
+		break;
+	}
+
+	return 0;
+}
+
+/**
+ * The automatic update is in place: nothing to decide, only whether to start it
+ * now rather than the next time the game is opened.
+ */
+static char *menutextUpdateReady(struct menuitem *item)
+{
+	snprintf(g_NoticeText, sizeof(g_NoticeText), langTr("%s is installed.\nIt starts the next time you open the game.\n"),
+			updateGetVersion());
+
+	return g_NoticeText;
+}
+
+static MenuItemHandlerResult menuhandlerUpdateReadyRestart(s32 operation, struct menuitem *item, union handlerdata *data)
+{
+	if (operation == MENUOP_SET) {
+		// as Restart Now on the page
+		updateRequestRelaunch();
+		exit(0);
+	}
+
+	return 0;
+}
+
+struct menuitem g_UpdateReadyMenuItems[] = {
+	{
+		MENUITEMTYPE_LABEL,
+		0,
+		MENUITEMFLAG_LESSLEFTPADDING | MENUITEMFLAG_SMALLFONT,
+		(uintptr_t)&menutextUpdateReady,
+		0,
+		NULL,
+	},
+	{
+		MENUITEMTYPE_SEPARATOR,
+		0,
+		0,
+		0,
+		0,
+		NULL,
+	},
+	{
+		MENUITEMTYPE_SELECTABLE,
+		0,
+		MENUITEMFLAG_LITERAL_TEXT,
+		(uintptr_t)"Restart Now\n",
+		0,
+		menuhandlerUpdateReadyRestart,
+	},
+	{
+		// Back does the same.
+		MENUITEMTYPE_SELECTABLE,
+		0,
+		MENUITEMFLAG_SELECTABLE_CLOSESDIALOG | MENUITEMFLAG_LITERAL_TEXT,
+		(uintptr_t)"Later\n",
+		0,
+		NULL,
+	},
+	{ MENUITEMTYPE_END },
+};
+
+struct menudialogdef g_UpdateReadyMenuDialog = {
+	MENUDIALOGTYPE_DEFAULT,
+	(uintptr_t)"Update Ready",
+	g_UpdateReadyMenuItems,
+	NULL,
+	MENUDIALOGFLAG_LITERAL_TEXT,
+	NULL,
+};
+
 struct menuitem g_UpdateNoticeMenuItems[] = {
 	{
 		MENUITEMTYPE_LABEL,
@@ -1067,6 +1198,7 @@ struct menudialogdef g_UpdateNoticeMenuDialog = {
 PD_CONSTRUCTOR static void updatenoticeConfigInit(void)
 {
 	configRegisterInt("Mod.UpdateNotice", &g_NoticeEnabled, 0, 1);
+	configRegisterInt("Mod.AutoUpdate", &g_AutoEnabled, 0, 1);
 	configRegisterString("Mod.UpdateNoticeSkipDev", g_NoticeSkipDev, sizeof(g_NoticeSkipDev));
 	configRegisterString("Mod.UpdateNoticeSkipStable", g_NoticeSkipStable, sizeof(g_NoticeSkipStable));
 	configRegisterInt("Mod.UpdateLastCheck", &g_NoticeLastCheck, 0, 0x7fffffff);

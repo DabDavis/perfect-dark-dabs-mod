@@ -91,6 +91,7 @@
 #define UPDATE_JOB_CHECK   1
 #define UPDATE_JOB_INSTALL 2
 #define UPDATE_JOB_SWITCH  3 // install the other channel's build (updateSwitchChannel())
+#define UPDATE_JOB_AUTO    4 // check, and install what it finds (updateInstallInBackground())
 
 /**
  * Where to look instead, when somebody is testing this.
@@ -182,6 +183,14 @@ static u32 g_NotesGeneration = 0;
 // a timeout, a server that is down - is not news: the state goes back to idle
 // and the Check for Updates page says what it said before anything was tried.
 static bool g_Quiet = false;
+
+// The build in place was put there by UPDATE_JOB_AUTO: the player asked for
+// nothing, so quitting must quit rather than come back as the new build.
+// Cleared by a player who presses Restart Now.
+static bool g_StagedQuietly = false;
+
+// The version UPDATE_JOB_AUTO leaves alone.
+static char g_AutoSkip[UPDATE_MAXVERSION + 1] = { 0 };
 
 static void updateSetResult(s32 state, const char *msg)
 {
@@ -837,6 +846,46 @@ static bool updateDownload(bool other, char *msg, u32 msgsize)
 	return true;
 }
 
+/**
+ * UPDATE_JOB_AUTO's second half, on the worker: put the build the check found
+ * in place. False leaves the page and the notice offering it by hand.
+ */
+static bool updateAutoDownload(void)
+{
+	char msg[160] = { 0 };
+	bool go;
+
+	SDL_LockMutex(g_Lock);
+	go = !g_Cancel && !g_Force && strcmp(g_Version, g_AutoSkip) != 0;
+
+	if (go) {
+		// From here there are files on the way, so updateShutdown() has to wait
+		// for this (briefly: g_Cancel ends the transfer) and not leave it to
+		// die with the process. It raises g_Cancel before it takes the lock.
+		g_Quiet = false;
+	}
+
+	SDL_UnlockMutex(g_Lock);
+
+	if (!go) {
+		return false;
+	}
+
+	if (!updateDownload(false, msg, sizeof(msg))) {
+		sysLogPrintf(LOG_NOTE, "update: the automatic update failed (%s)", msg);
+		return false;
+	}
+
+	SDL_LockMutex(g_Lock);
+	g_StagedQuietly = true;
+	sysLogPrintf(LOG_NOTE, "update: %s is in place for the next start", g_Version);
+	SDL_UnlockMutex(g_Lock);
+
+	updateSetResult(UPDATE_STAGED, "Installed. Restart to start using it.");
+
+	return true;
+}
+
 static int updateWorker(void *arg)
 {
 	char msg[160] = { 0 };
@@ -847,7 +896,7 @@ static int updateWorker(void *arg)
 	job = g_Job;
 	SDL_UnlockMutex(g_Lock);
 
-	if (job == UPDATE_JOB_CHECK) {
+	if (job == UPDATE_JOB_CHECK || job == UPDATE_JOB_AUTO) {
 		bool fetched = updateFetchManifest(msg, sizeof(msg));
 
 		// Only once there is a release to describe. The notes are fetched
@@ -888,7 +937,10 @@ static int updateWorker(void *arg)
 			}
 
 			SDL_UnlockMutex(g_Lock);
-			updateSetResult(UPDATE_FOUND, msg);
+
+			if (job != UPDATE_JOB_AUTO || !updateAutoDownload()) {
+				updateSetResult(UPDATE_FOUND, msg);
+			}
 		} else {
 			updateSetResult(UPDATE_CURRENT, strcmp(VERSION_CHANNEL, "stable") == 0
 					? "This is the latest release."
@@ -936,7 +988,7 @@ static void updateStart(s32 job)
 	g_Job = job;
 	g_State = UPDATE_BUSY;
 	snprintf(g_Message, sizeof(g_Message), "%s",
-			job != UPDATE_JOB_CHECK ? LANG_N("Downloading...") : LANG_N("Asking GitHub..."));
+			job != UPDATE_JOB_CHECK && job != UPDATE_JOB_AUTO ? LANG_N("Downloading...") : LANG_N("Asking GitHub..."));
 	SDL_UnlockMutex(g_Lock);
 
 	g_Thread = SDL_CreateThread(updateWorker, "pdupdate", NULL);
@@ -961,7 +1013,7 @@ void updateCheck(void)
  * player started. The flag is raised before the worker exists, so the worker
  * sees it from its first line.
  */
-void updateCheckInBackground(void)
+static void updateStartQuietly(s32 job)
 {
 	if (!updateIsAvailable() || updateGetState() != UPDATE_IDLE) {
 		return;
@@ -971,13 +1023,45 @@ void updateCheckInBackground(void)
 	g_Quiet = true;
 	SDL_UnlockMutex(g_Lock);
 
-	updateStart(UPDATE_JOB_CHECK);
+	updateStart(job);
 
-	if (updateGetState() != UPDATE_BUSY) {
+	if (g_Thread == NULL) {
 		SDL_LockMutex(g_Lock);
 		g_Quiet = false;
 		SDL_UnlockMutex(g_Lock);
 	}
+}
+
+void updateCheckInBackground(void)
+{
+	updateStartQuietly(UPDATE_JOB_CHECK);
+}
+
+void updateInstallInBackground(const char *skip)
+{
+	// only ever from idle, so no worker is reading it
+	if (updateGetState() == UPDATE_IDLE) {
+		snprintf(g_AutoSkip, sizeof(g_AutoSkip), "%s", skip);
+		updateStartQuietly(UPDATE_JOB_AUTO);
+	}
+}
+
+bool updateIsStagedQuietly(void)
+{
+	bool quietly;
+
+	SDL_LockMutex(g_Lock);
+	quietly = g_Staged && g_StagedQuietly;
+	SDL_UnlockMutex(g_Lock);
+
+	return quietly;
+}
+
+void updateRequestRelaunch(void)
+{
+	SDL_LockMutex(g_Lock);
+	g_StagedQuietly = false;
+	SDL_UnlockMutex(g_Lock);
 }
 
 const char *updateGetCommit(void)
@@ -1441,7 +1525,9 @@ void updateRelaunchIfStaged(void)
 {
 	char path[FS_MAXPATH];
 
-	if (!updateIsStaged()) {
+	// A restart the player asked for (the Mods page) comes here too when a
+	// build is in place: updateRelaunchSelf() would find the one moved aside.
+	if (!updateIsStaged() || (updateIsStagedQuietly() && !sysRestartRequested())) {
 		return;
 	}
 

@@ -31,6 +31,9 @@
 # CMake reads the newest number when it configures, and configures again by
 # itself when this file changes, so an ordinary rebuild picks up an entry.
 
+notes 70 2026-12-21
+Updates: the game now updates itself. A new version is downloaded in the background while you play and starts the next time you open the game; Check for Updates has "Update Automatically" to turn it off
+
 notes 69 2026-12-21
 Online: the lobbies, Ghost Trials and problem reports have moved to a new server, dabdavis.com. The game switches over by itself; your account and PIN stay the same, and everyone in a room needs this update to see it
 Online: an account with an 8 digit PIN no longer has to type it again after every restart of the game

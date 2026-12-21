@@ -128,6 +128,16 @@ if(NOT ((UPDATE_CHANNEL STREQUAL "dev") OR (UPDATE_CHANNEL STREQUAL "stable")))
   message(FATAL_ERROR "UPDATE_CHANNEL must be dev or stable, not ${UPDATE_CHANNEL}")
 endif()
 set(VERSION_CHANNEL "${UPDATE_CHANNEL}")
+
+# A build the release job made. Only these update themselves unasked: "newer"
+# is any other commit, so a build of your own would replace itself with the
+# release the first time it was started.
+option(PD_RELEASE_BUILD "Built by the release job (updates itself automatically)" OFF)
+if(PD_RELEASE_BUILD)
+  set(VERSION_RELEASE 1)
+else()
+  set(VERSION_RELEASE 0)
+endif()
 message(STATUS "Update channel: ${VERSION_CHANNEL}")
 
 # The file name this build is written to, so the game knows what to call the

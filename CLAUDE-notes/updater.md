@@ -62,6 +62,27 @@ the owner's call, it is about the mod, not the game).
   network, no cache); `PD_UPDATE_NOTICE_FORCE=1` lifts the automation guard for
   a real check against `Mod.UpdateServer`.
 
+## Automatic updates (2026-12-21, the owner's request)
+
+`updatenoticeStart()` calls `updateInstallInBackground()` instead of the check
+when `Mod.AutoUpdate` is on (the default): the same worker checks, downloads,
+verifies and swaps the build in, and the next start runs it.
+
+- **Release builds only** (`-DPD_RELEASE_BUILD=ON`, set by `dabs-mod.yml`,
+  `VERSION_RELEASE`): "newer" is any other commit, so a local build would
+  replace itself with the release at its first start. Configure with it ON to
+  test, against `Mod.UpdateServer`.
+- **Quitting only quits**: `cleanup()` relaunches a staged build, which is right
+  for a player who pressed install and wrong for one who asked for nothing
+  (`updateIsStagedQuietly()`). Restart Now (`updateRequestRelaunch()`) and a
+  restart asked for elsewhere (`sysRequestRestart()`) do start the new build.
+- Never from the 6 hour cache; the skipped version is left alone; a failed
+  download ends as the old "Update Available" notice; not on a dedicated server
+  or under automation (the notice's guard).
+- Apart from `Mod.UpdateNotice`: with notices off it updates without a word.
+- Every release from here replaces the last one on most machines within a start
+  or two. A build that does not start cannot fix itself: try the CI artifact.
+
 ## Switching channels
 
 A check the player makes also fetches the other channel's `update.txt` and

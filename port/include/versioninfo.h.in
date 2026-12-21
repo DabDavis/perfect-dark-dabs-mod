@@ -13,5 +13,7 @@
 // "stable" or "dev": which release Check for Updates follows. See the note in
 // CMakeLists.txt for why this is baked in rather than worked out at runtime.
 #define VERSION_CHANNEL "@VERSION_CHANNEL@"
+// 1 in a build the release job made (PD_RELEASE_BUILD), 0 in anybody's own.
+#define VERSION_RELEASE @VERSION_RELEASE@
 
 #endif

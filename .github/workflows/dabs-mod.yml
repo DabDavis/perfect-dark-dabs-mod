@@ -82,7 +82,7 @@ jobs:
       # and the updater replaces only the exe
       - name: Build pd.x86_64.exe
         run: >-
-          cmake -G"Unix Makefiles" -Bbuild -DUPDATE_CHANNEL="$UPDATE_CHANNEL"
+          cmake -G"Unix Makefiles" -Bbuild -DUPDATE_CHANNEL="$UPDATE_CHANNEL" -DPD_RELEASE_BUILD=ON
           -DZLIB_LIBRARY="$(cygpath -m /mingw64/lib/libz.a)" .
           && cmake --build build -j
       - name: Prepare artifact for packaging
@@ -180,7 +180,7 @@ jobs:
             1.4.357.1/x86_64/include/vk_video
           rm vulkansdk.tar.xz
       - name: Build pd.x86_64
-        run: cmake -G"Unix Makefiles" -Bbuild -DUPDATE_CHANNEL="$UPDATE_CHANNEL" -DCMAKE_PREFIX_PATH="$PWD/vulkansdk" . && cmake --build build -j
+        run: cmake -G"Unix Makefiles" -Bbuild -DUPDATE_CHANNEL="$UPDATE_CHANNEL" -DPD_RELEASE_BUILD=ON -DCMAKE_PREFIX_PATH="$PWD/vulkansdk" . && cmake --build build -j
       - name: Prepare artifact for packaging
         run: |
           mkdir -p bin/data
@@ -231,7 +231,7 @@ jobs:
         run: git checkout -B "$MOD_BRANCH"
       - name: Build pd.${{ matrix.arch }}
         run: |
-          cmake -G"Unix Makefiles" -Bbuild -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} -DUPDATE_CHANNEL="$UPDATE_CHANNEL" .
+          cmake -G"Unix Makefiles" -Bbuild -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} -DUPDATE_CHANNEL="$UPDATE_CHANNEL" -DPD_RELEASE_BUILD=ON .
           cmake --build build --target pd -j4 --clean-first
       - name: Prepare artifact for packaging
         run: |
